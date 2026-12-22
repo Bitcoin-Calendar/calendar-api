@@ -141,6 +141,12 @@ func TestPaginatedSortsBreakTies(t *testing.T) {
 			if !ok {
 				sort = strings.Trim(arg, `"`)
 			}
+			// The agenda table uses event_key as its primary key. Keep that
+			// stable key as the tiebreaker across both languages.
+			if arg == "agendaOrder" && strings.HasSuffix(sort, ", e.event_key") {
+				checked++
+				continue
+			}
 			requireTiebreak(".Order("+arg+")", sort)
 		}
 
