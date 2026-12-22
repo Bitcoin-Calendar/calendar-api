@@ -913,3 +913,9 @@ Article detail may include an optional `metadata` JSON object containing editori
 `title`, `description` and `image` (`url`, `alt`, `width`, `height`, `credit`).
 Legacy article artifacts without this nullable column remain supported. Metadata
 is independent of historical event dates and is omitted from article summaries.
+
+### Extended event stories
+
+Authenticated **GET /api/events/:id** and **GET /api/events/url/** lookups optionally include a nonempty `data.body_markdown` for the requested language. Its restricted Markdown replaces the announcement in the event reader. A missing story or a legacy database omits this field. An unreadable story fails the request.
+
+Use `description` for plain-text announcements, shares and bots. Lists, public endpoints and search responses never include the story field. Full-text search can still match words in the story. Article relationships are independent.

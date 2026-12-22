@@ -44,6 +44,33 @@ func canonicalEventPath(raw string) (string, bool) {
 	return "/" + date + "/" + slug + "/", true
 }
 
+// Keep the optional story out of Event so lists, search and bot payloads stay compact.
+// A missing table is expected while rolling out against an older artifact.
+func sendEventDetail(c *fiber.Ctx, event Event) error {
+	db := dbFor(c)
+	var present bool
+	if err := db.Raw("SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE name='event_bodies')").Scan(&present).Error; err != nil {
+		return queryFailed(c, err, "Failed to check event story")
+	}
+	if !present {
+		return c.JSON(fiber.Map{"data": event})
+	}
+	var rows []struct{ BodyMarkdown string }
+	if err := db.Raw("SELECT body_markdown FROM event_bodies WHERE event_id=? LIMIT 2", event.ID).Scan(&rows).Error; err != nil {
+		return queryFailed(c, err, "Failed to retrieve event story")
+	}
+	if len(rows) == 0 {
+		return c.JSON(fiber.Map{"data": event})
+	}
+	if len(rows) != 1 || strings.TrimSpace(rows[0].BodyMarkdown) == "" {
+		return queryFailed(c, errors.New("invalid event body"), "Invalid event story")
+	}
+	return c.JSON(fiber.Map{"data": struct {
+		Event
+		BodyMarkdown string `json:"body_markdown"`
+	}{event, rows[0].BodyMarkdown}})
+}
+
 // Handler for /api/events/url/*.
 func getEventByURLHandler(c *fiber.Ctx) error {
 	lang := c.Query("lang", "en")
@@ -73,7 +100,7 @@ func getEventByURLHandler(c *fiber.Ctx) error {
 		return queryFailed(c, result.Error, "Failed to retrieve event")
 	}
 
-	return c.JSON(fiber.Map{"data": event})
+	return sendEventDetail(c, event)
 }
 
 // Handler for /api/events/:id
@@ -106,7 +133,7 @@ func getEventHandler(c *fiber.Ctx) error {
 		return queryFailed(c, result.Error, "Failed to retrieve event")
 	}
 	zlog.Info().Str("id", id).Str("lang", lang).Msg("getEventHandler: Successfully retrieved event")
-	return c.JSON(fiber.Map{"data": event})
+	return sendEventDetail(c, event)
 }
 
 // Handler for /api/events
