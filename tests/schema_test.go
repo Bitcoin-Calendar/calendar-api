@@ -214,6 +214,21 @@ func TestFixtureSchemaMatchesCanonical(t *testing.T) {
 		t.Skip("set BITCAL_CANONICAL_DB to a real artifact to compare schemas")
 	}
 
+	db, err := sql.Open("sqlite3", "file:"+path+"?mode=ro")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	var present bool
+	if err = db.QueryRow("SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE name='event_bodies')").Scan(&present); err != nil {
+		t.Fatal(err)
+	}
+	if present {
+		var invalid int
+		if err = db.QueryRow("SELECT count(*) FROM event_bodies b LEFT JOIN events e ON e.id=b.event_id WHERE e.id IS NULL OR typeof(b.body_markdown)!='text' OR trim(b.body_markdown)=''").Scan(&invalid); err != nil || invalid != 0 {
+			t.Fatalf("invalid event bodies: count=%d err=%v", invalid, err)
+		}
+	}
 	canonical := set(eventColumns(t, path))
 	fixture := set(eventColumns(t, filepath.Join(artifactDir, "events_ru.db")))
 

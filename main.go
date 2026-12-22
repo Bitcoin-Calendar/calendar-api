@@ -528,6 +528,8 @@ func main() {
 	api.Get("/events", timeout.NewWithContext(getAllEventsHandler, queryTimeout))
 
 	api.Get("/search", timeout.NewWithContext(ftsSearchHandler, queryTimeout))
+	api.Get("/agenda", timeout.NewWithContext(listAgendaHandler, queryTimeout))
+	api.Get("/agenda/:key", timeout.NewWithContext(getAgendaHandler, queryTimeout))
 
 	// Listen on its own goroutine so this one can wait for a signal.
 	// Listen returns nil once Shutdown has run, so a non-nil error here is a
